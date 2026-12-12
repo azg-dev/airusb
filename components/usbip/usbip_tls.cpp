@@ -115,8 +115,11 @@ bool TlsPskServer::init(const std::string &identity, const std::vector<uint8_t> 
   }
 
   // Pin TLS 1.2 exactly. See header comment for why TLS 1.3 is excluded.
-  mbedtls_ssl_conf_min_version(&this->conf_, MBEDTLS_SSL_MAJOR_VERSION_3, MBEDTLS_SSL_MINOR_VERSION_3);
-  mbedtls_ssl_conf_max_version(&this->conf_, MBEDTLS_SSL_MAJOR_VERSION_3, MBEDTLS_SSL_MINOR_VERSION_3);
+  // Use the TLS-version setters, not the deprecated major/minor ones:
+  // ESP-IDF builds mbedTLS with MBEDTLS_DEPRECATED_REMOVED, so
+  // mbedtls_ssl_conf_min/max_version() are declared but not linked.
+  mbedtls_ssl_conf_min_tls_version(&this->conf_, MBEDTLS_SSL_VERSION_TLS1_2);
+  mbedtls_ssl_conf_max_tls_version(&this->conf_, MBEDTLS_SSL_VERSION_TLS1_2);
 
   mbedtls_ssl_conf_ciphersuites(&this->conf_, dhe ? kDhePskSuites : kPskOnlySuites);
   if (dhe) {
