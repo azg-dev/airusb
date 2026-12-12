@@ -11,6 +11,7 @@ CONF_USB_AUDIO = "usb_audio"
 CONF_TLS_PSK = "tls_psk"
 CONF_TLS_PSK_IDENTITY = "tls_psk_identity"
 CONF_TLS_PSK_KEY = "tls_psk_key"
+CONF_TLS_DHE = "tls_dhe"
 
 usbip_ns = cg.esphome_ns.namespace("usbip")
 USBIPComponent = usbip_ns.class_("USBIPComponent", cg.Component)
@@ -36,6 +37,10 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Optional(CONF_TLS_PSK, default=False): cv.boolean,
         cv.Optional(CONF_TLS_PSK_IDENTITY, default="airusb"): cv.string_strict,
         cv.Optional(CONF_TLS_PSK_KEY, default=""): cv.string_strict,
+        # A/B candidate (dhe-psk-device branch): use TLS_DHE_PSK_* suites
+        # instead of TLS_PSK_* — finite-field DH adds forward secrecy with no
+        # elliptic curves, at a much heavier handshake (unmeasured on the S3).
+        cv.Optional(CONF_TLS_DHE, default=False): cv.boolean,
     }
 ).extend(cv.COMPONENT_SCHEMA)
 
@@ -51,5 +56,6 @@ async def to_code(config):
     cg.add(var.set_tls_psk(config[CONF_TLS_PSK]))
     cg.add(var.set_tls_psk_identity(config[CONF_TLS_PSK_IDENTITY]))
     cg.add(var.set_tls_psk_key(config[CONF_TLS_PSK_KEY]))
+    cg.add(var.set_tls_dhe(config[CONF_TLS_DHE]))
 
     cg.add_build_flag("-DCONFIG_USB_OTG_SUPPORTED=1")

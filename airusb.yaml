@@ -140,6 +140,7 @@ usbip:
   # tls_psk: true
   # tls_psk_identity: "airusb"
   # tls_psk_key: !secret usbip_tls_psk
+  # tls_dhe: true   # A/B (dhe-psk-device branch): DHE-PSK suites, forward secrecy, no ECC
 
 sensor:
   - platform: uptime

@@ -32,7 +32,11 @@ class TlsPskServer {
   ~TlsPskServer() { this->teardown(); }
 
   // Configure contexts. Cheap; call once per connection before handshake().
-  bool init(const std::string &identity, const std::vector<uint8_t> &psk);
+  // dhe=false -> TLS_PSK_* suites (psk_ke: no forward secrecy, cheap).
+  // dhe=true  -> TLS_DHE_PSK_* suites (finite-field DH-2048 adds forward
+  // secrecy, still PSK authentication, still no elliptic curves). A/B
+  // candidate; see ENCRYPTION-DHE.md.
+  bool init(const std::string &identity, const std::vector<uint8_t> &psk, bool dhe = false);
 
   // Run the TLS handshake. Bounded by timeout_ms; yields to lower-priority
   // tasks while waiting so the main loop does not starve Wi-Fi.
@@ -57,6 +61,7 @@ class TlsPskServer {
 
   std::string identity_;            // kept so the PSK config never dangles
   std::vector<uint8_t> psk_;        // same
+  bool dhe_{false};
 
   mbedtls_entropy_context entropy_{};
   mbedtls_ctr_drbg_context ctr_drbg_{};

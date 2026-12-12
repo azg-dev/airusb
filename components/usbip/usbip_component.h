@@ -175,6 +175,7 @@ class USBIPComponent : public Component {
   void set_tls_psk(bool en) { this->tls_psk_enabled_ = en; }
   void set_tls_psk_identity(const std::string &id) { this->tls_psk_identity_ = id; }
   void set_tls_psk_key(const std::string &hex);  // 64 hex chars = 32-byte key; defined in .cpp
+  void set_tls_dhe(bool en) { this->tls_dhe_ = en; }  // A/B: DHE-PSK (forward secrecy) instead of PSK-only
 
   /// Returns true if bulk OUT or IN data was transferred within the last window_ms milliseconds.
   bool is_printing(uint32_t window_ms = 250) const {
@@ -250,6 +251,7 @@ class USBIPComponent : public Component {
   // EXPERIMENTAL TLS-PSK (psk-tls-device branch)
   bool tls_psk_enabled_{false};
   bool tls_config_error_{false};  // bad key in config -> refuse to listen (fail closed)
+  bool tls_dhe_{false};           // A/B candidate: DHE-PSK suites (dhe-psk-device branch)
   std::string tls_psk_identity_{"airusb"};
   std::vector<uint8_t> tls_psk_key_;
   TlsPskServer tls_;

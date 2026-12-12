@@ -1786,7 +1786,7 @@ void USBIPComponent::loop() {
       // EXPERIMENTAL TLS-PSK: handshake before any USB/IP byte is read.
       // Runs here in the main loop; bounded at 5 s and yields while waiting.
       if (this->tls_psk_enabled_) {
-        if (!this->tls_.init(this->tls_psk_identity_, this->tls_psk_key_) ||
+        if (!this->tls_.init(this->tls_psk_identity_, this->tls_psk_key_, this->tls_dhe_) ||
             !this->tls_.handshake(this->client_fd_, 5000)) {
           ESP_LOGW(TAG, "TLS-PSK handshake failed — closing client");
           this->tls_.teardown();
