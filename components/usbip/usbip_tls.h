@@ -20,6 +20,7 @@
 #include "mbedtls/ssl.h"
 #include "mbedtls/entropy.h"
 #include "mbedtls/ctr_drbg.h"
+#include "mbedtls/net_sockets.h"  // MBEDTLS_ERR_NET_SEND_FAILED / MBEDTLS_ERR_NET_RECV_FAILED
 
 namespace esphome {
 namespace usbip {
