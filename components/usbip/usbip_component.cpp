@@ -1510,6 +1510,9 @@ void USBIPComponent::set_tls_psk_key(const std::string &hex) {
 
 int USBIPComponent::peek_byte_(uint8_t *out) {
   if (this->client_fd_ < 0) return -1;
+  // Fail closed: TLS configured but no live session must never touch the
+  // raw socket (treat as broken).
+  if (this->tls_psk_enabled_ && !this->tls_.active()) return -1;
   if (this->tls_.active()) {
     if (this->tls_stash_valid_) {
       *out = this->tls_stash_;
@@ -4069,6 +4072,9 @@ bool USBIPComponent::read_bytes_(uint8_t *buffer, size_t length, uint32_t timeou
     return total_read == length;
   }
 
+  // Fail closed: TLS configured but no live session — never read raw bytes.
+  if (this->tls_psk_enabled_) return false;
+
   size_t total_read = 0;
   uint32_t start = millis();
 
@@ -4107,6 +4113,9 @@ bool USBIPComponent::write_bytes_(const uint8_t *buffer, size_t length) {
     // Same 30 s ceiling as the raw path below.
     return this->tls_.write_all(buffer, length, 30000);
   }
+
+  // Fail closed: TLS configured but no live session — never write raw bytes.
+  if (this->tls_psk_enabled_) return false;
 
   size_t total_written = 0;
   uint32_t write_start = millis();
