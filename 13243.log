@@ -1,0 +1,26 @@
+2026.12.12 12:11:20 LOG5[ui]: stunnel 5.82 on x86_64-pc-linux-gnu platform
+2026.12.12 12:11:20 LOG5[ui]: Compiled/running with OpenSSL 3.0.2 15 Mar 2022
+2026.12.12 12:11:20 LOG5[ui]: Threading:PTHREAD Sockets:POLL,IPv6 TLS:ENGINE,OCSP,PSK,SNI,DTLS
+2026.12.12 12:11:20 LOG5[ui]: Reading configuration from file /tmp/tmp.SQWr7NhI5c/bad.conf
+2026.12.12 12:11:20 LOG5[ui]: UTF-8 byte order mark not detected
+2026.12.12 12:11:20 LOG5[ui]: FIPS provider disabled
+2026.12.12 12:11:20 LOG5[ui]: Configuration successful
+2026.12.12 12:11:21 LOG5[0]: Service [airusb] accepted connection from 127.0.0.1:55664
+2026.12.12 12:11:21 LOG5[0]: s_connect: connected 127.0.0.1:13240
+2026.12.12 12:11:21 LOG5[0]: Service [airusb] connected remote server from 127.0.0.1:44210
+2026.12.12 12:11:21 LOG3[0]: SSL_connect: ssl3_read_bytes@../ssl/record/rec_layer_s3.c:1593: error:0A0003FC:SSL routines::sslv3 alert bad record mac: SSL alert number 20: client 127.0.0.1:55664
+2026.12.12 12:11:21 LOG5[0]: Connection closed/reset: 0 byte(s) sent to TLS, 0 byte(s) sent to socket
+2026.12.12 12:11:23 LOG5[ui]: Terminated
+2026.12.12 12:11:36 LOG5[ui]: stunnel 5.82 on x86_64-pc-linux-gnu platform
+2026.12.12 12:11:36 LOG5[ui]: Compiled/running with OpenSSL 3.0.2 15 Mar 2022
+2026.12.12 12:11:36 LOG5[ui]: Threading:PTHREAD Sockets:POLL,IPv6 TLS:ENGINE,OCSP,PSK,SNI,DTLS
+2026.12.12 12:11:36 LOG5[ui]: Reading configuration from file /tmp/tmp.SQWr7NhI5c/bad.conf
+2026.12.12 12:11:36 LOG5[ui]: UTF-8 byte order mark not detected
+2026.12.12 12:11:36 LOG5[ui]: FIPS provider disabled
+2026.12.12 12:11:36 LOG5[ui]: Configuration successful
+2026.12.12 12:11:37 LOG5[0]: Service [airusb] accepted connection from 127.0.0.1:35168
+2026.12.12 12:11:37 LOG5[0]: s_connect: connected 127.0.0.1:13240
+2026.12.12 12:11:37 LOG5[0]: Service [airusb] connected remote server from 127.0.0.1:39064
+2026.12.12 12:11:37 LOG3[0]: SSL_connect: ssl3_read_bytes@../ssl/record/rec_layer_s3.c:1593: error:0A0003FC:SSL routines::sslv3 alert bad record mac: SSL alert number 20: client 127.0.0.1:35168
+2026.12.12 12:11:37 LOG5[0]: Connection closed/reset: 0 byte(s) sent to TLS, 0 byte(s) sent to socket
+2026.12.12 12:11:39 LOG5[ui]: Terminated

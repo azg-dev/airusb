@@ -1,0 +1,24 @@
+2026.12.12 12:11:17 LOG5[ui]: stunnel 5.82 on x86_64-pc-linux-gnu platform
+2026.12.12 12:11:17 LOG5[ui]: Compiled/running with OpenSSL 3.0.2 15 Mar 2022
+2026.12.12 12:11:17 LOG5[ui]: Threading:PTHREAD Sockets:POLL,IPv6 TLS:ENGINE,OCSP,PSK,SNI,DTLS
+2026.12.12 12:11:17 LOG5[ui]: Reading configuration from file /tmp/tmp.SQWr7NhI5c/good.conf
+2026.12.12 12:11:17 LOG5[ui]: UTF-8 byte order mark not detected
+2026.12.12 12:11:17 LOG5[ui]: FIPS provider disabled
+2026.12.12 12:11:17 LOG5[ui]: Configuration successful
+2026.12.12 12:11:18 LOG5[0]: Service [airusb] accepted connection from 127.0.0.1:37192
+2026.12.12 12:11:18 LOG5[0]: s_connect: connected 127.0.0.1:13240
+2026.12.12 12:11:18 LOG5[0]: Service [airusb] connected remote server from 127.0.0.1:44196
+2026.12.12 12:11:20 LOG5[0]: Connection closed: 15 byte(s) sent to TLS, 15 byte(s) sent to socket
+2026.12.12 12:11:20 LOG5[ui]: Terminated
+2026.12.12 12:11:33 LOG5[ui]: stunnel 5.82 on x86_64-pc-linux-gnu platform
+2026.12.12 12:11:33 LOG5[ui]: Compiled/running with OpenSSL 3.0.2 15 Mar 2022
+2026.12.12 12:11:33 LOG5[ui]: Threading:PTHREAD Sockets:POLL,IPv6 TLS:ENGINE,OCSP,PSK,SNI,DTLS
+2026.12.12 12:11:33 LOG5[ui]: Reading configuration from file /tmp/tmp.SQWr7NhI5c/good.conf
+2026.12.12 12:11:33 LOG5[ui]: UTF-8 byte order mark not detected
+2026.12.12 12:11:33 LOG5[ui]: FIPS provider disabled
+2026.12.12 12:11:33 LOG5[ui]: Configuration successful
+2026.12.12 12:11:34 LOG5[0]: Service [airusb] accepted connection from 127.0.0.1:36372
+2026.12.12 12:11:34 LOG5[0]: s_connect: connected 127.0.0.1:13240
+2026.12.12 12:11:34 LOG5[0]: Service [airusb] connected remote server from 127.0.0.1:52938
+2026.12.12 12:11:36 LOG5[0]: Connection closed: 19 byte(s) sent to TLS, 19 byte(s) sent to socket
+2026.12.12 12:11:36 LOG5[ui]: Terminated

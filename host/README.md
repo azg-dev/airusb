@@ -24,27 +24,30 @@ usbip client  ->  127.0.0.1:3240 (stunnel)  ->  TLS 1.2 PSK  ->  board:3240
 
 ## What is verified vs not
 
-Verified on 2026-12-12 by `test-loopback.sh` (OpenSSL 3.0.2, no hardware):
+Verified on 2026-12-12, no hardware, OpenSSL 3.0.2:
 
-- TLS 1.2 PSK handshake succeeds with the correct key.
-- Wrong key is rejected.
-- Non-PSK (certificate) cipher is rejected — the policy is PSK-only.
-- TLS 1.3-only client is rejected — 1.2 is pinned, matching the firmware
-  (TLS 1.3 `psk_dhe_ke` would negotiate an elliptic-curve group by default).
-- Data flows through the tunnel (echo probe).
+- `test-loopback.sh` (OpenSSL endpoints): TLS 1.2 PSK handshake succeeds
+  with the correct key; wrong key rejected; non-PSK (certificate) cipher
+  rejected; TLS 1.3-only client rejected (1.2 pinned, matching the
+  firmware); data flows through the tunnel (echo probe). 5/5 pass.
+- `test-stunnel-loopback.sh` (a REAL stunnel client proxy — stunnel 5.82
+  built from source, same config shape as `stunnel-airusb.conf`): data
+  passes through the tunnel with the correct key, and a wrong key produces
+  a TLS alert with zero bytes passed (fail closed). 4/4 pass, covering both
+  `PSK-AES256-GCM-SHA384` and `DHE-PSK-AES256-GCM-SHA384` (the
+  dhe-psk-device A/B candidate).
 
 Not yet verified:
 
-- **stunnel itself** was not part of the loopback run (no stunnel binary on
-  the test machine; an OpenSSL client stood in). The config values mirror the
-  tested policy, but run stunnel against the loopback server once before
-  pointing it at the board.
-- Everything on real hardware: handshake time on the ESP32-S3, print/scan
-  throughput through the tunnel, reconnect behavior. See the bench checklist
+- Everything on real hardware: the firmware build is compile-tested but not
+  flashed; handshake time on the ESP32-S3, print/scan throughput through
+  the tunnel, and reconnect behavior are all open. See the bench checklist
   in ENCRYPTION.md on the `psk-tls-device` branch.
 
-## Loopback test
+## Loopback tests
 
-`bash host/test-loopback.sh` (needs OpenSSL 3.x). Stands up a local TLS
-server with exactly the firmware's cipher policy and runs the five checks
-above. No hardware needed.
+`bash host/test-loopback.sh` (needs OpenSSL 3.x) checks the cipher policy
+against a local server. `bash host/test-stunnel-loopback.sh` (needs
+stunnel, OpenSSL 3.x, socat; set STUNNEL_BIN if stunnel is not on PATH)
+runs the full proxy chain — the exact setup the PC will run. Neither needs
+hardware.
