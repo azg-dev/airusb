@@ -1481,6 +1481,55 @@ void USBIPComponent::usb_hw_install_() {
   ESP_LOGI(TAG, "Hardware USB Host installed successfully");
 }
 
+void USBIPComponent::set_tls_psk_key(const std::string &hex) {
+  this->tls_psk_key_.clear();
+  if (hex.empty()) return;  // TLS disabled unless tls_psk is set anyway
+  if (hex.size() != 64) {
+    ESP_LOGE(TAG, "tls_psk_key must be 64 hex chars (32 bytes, e.g. openssl rand -hex 32); got %zu — TLS disabled",
+             hex.size());
+    this->tls_psk_enabled_ = false;
+    return;
+  }
+  auto nib = [](char c) -> int {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+  };
+  for (size_t i = 0; i < 64; i += 2) {
+    int hi = nib(hex[i]), lo = nib(hex[i + 1]);
+    if (hi < 0 || lo < 0) {
+      ESP_LOGE(TAG, "tls_psk_key is not valid hex — TLS disabled");
+      this->tls_psk_key_.clear();
+      this->tls_psk_enabled_ = false;
+      return;
+    }
+    this->tls_psk_key_.push_back((uint8_t) ((hi << 4) | lo));
+  }
+}
+
+int USBIPComponent::peek_byte_(uint8_t *out) {
+  if (this->client_fd_ < 0) return -1;
+  if (this->tls_.active()) {
+    if (this->tls_stash_valid_) {
+      *out = this->tls_stash_;
+      return 1;
+    }
+    int r = this->tls_.read_byte(&this->tls_stash_);
+    if (r == 1) {
+      this->tls_stash_valid_ = true;
+      *out = this->tls_stash_;
+      return 1;
+    }
+    return r == 0 ? 0 : -1;
+  }
+  int n = recv(this->client_fd_, out, 1, MSG_PEEK | MSG_DONTWAIT);
+  if (n == 1) return 1;
+  if (n == 0) return -1;  // peer closed
+  if (errno == EAGAIN || errno == EWOULDBLOCK) return 0;
+  return -1;
+}
+
 void USBIPComponent::start_server_() {
 
   this->server_fd_ = socket(AF_INET, SOCK_STREAM, 0);
@@ -1646,9 +1695,17 @@ void USBIPComponent::loop() {
           socklen_t opl = sizeof(old_peer);
           bool same_ip = getpeername(this->client_fd_, (struct sockaddr *) &old_peer, &opl) == 0 &&
                          old_peer.sin_addr.s_addr == client_addr.sin_addr.s_addr;
-          char probe;
-          int pn = recv(this->client_fd_, &probe, 1, MSG_PEEK | MSG_DONTWAIT);
-          bool old_dead = pn == 0 || (pn < 0 && errno != EAGAIN && errno != EWOULDBLOCK);
+          // TLS mode: the raw socket carries TLS records, so liveness has to go
+          // through the SSL layer (peek_byte_). A closed/broken session reads -1.
+          bool old_dead;
+          if (this->tls_.active()) {
+            uint8_t lb;
+            old_dead = this->peek_byte_(&lb) < 0;
+          } else {
+            char probe;
+            int pn = recv(this->client_fd_, &probe, 1, MSG_PEEK | MSG_DONTWAIT);
+            old_dead = pn == 0 || (pn < 0 && errno != EAGAIN && errno != EWOULDBLOCK);
+          }
           uint32_t now_ms = millis();
           uint32_t last_act = this->last_out_ms_.load(std::memory_order_relaxed);
           // Idle takeover only for printer-only devices (class 0x07). Idle is
@@ -1662,7 +1719,12 @@ void USBIPComponent::loop() {
           bool old_idle = printer_only &&
                           (now_ms - this->client_attached_ms_) >= 5000 &&
                           (last_act == 0 || (now_ms - last_act) >= 5000);
-          if (same_ip || old_dead || old_idle) {
+          // TLS mode: the newcomer has not handshaken yet, so its first bytes
+          // are a TLS ClientHello, not OP_REQ_IMPORT — the sniff cannot work.
+          // Safe default: never preempt an attached session in TLS mode; the
+          // PC re-attaches after the old session times out (90 s keepalive) or
+          // after a clean detach. Documented in ENCRYPTION.md.
+          if (!this->tls_psk_enabled_ && (same_ip || old_dead || old_idle)) {
             fd_set rf;
             FD_ZERO(&rf);
             FD_SET(new_client, &rf);
@@ -1712,6 +1774,20 @@ void USBIPComponent::loop() {
 
       int flags = fcntl(this->client_fd_, F_GETFL, 0);
       fcntl(this->client_fd_, F_SETFL, flags | O_NONBLOCK);
+
+      // EXPERIMENTAL TLS-PSK: handshake before any USB/IP byte is read.
+      // Runs here in the main loop; bounded at 5 s and yields while waiting.
+      if (this->tls_psk_enabled_) {
+        if (!this->tls_.init(this->tls_psk_identity_, this->tls_psk_key_) ||
+            !this->tls_.handshake(this->client_fd_, 5000)) {
+          ESP_LOGW(TAG, "TLS-PSK handshake failed — closing client");
+          this->tls_.teardown();
+          close(this->client_fd_);
+          this->client_fd_ = -1;
+          this->client_state_ = CLIENT_STATE_IDLE;
+          goto accept_done;
+        }
+      }
 
       // Hand off to the dedicated TCP task — it uses select() for <1ms wakeup
       if (s_tcp_client_sem) xSemaphoreGive(s_tcp_client_sem);
@@ -2272,21 +2348,16 @@ void USBIPComponent::dump_config() {
 }
 
 void USBIPComponent::handle_client_() {
-  // Check if data is available
+  // Check if data is available (transport-agnostic: raw MSG_PEEK or TLS stash)
   uint8_t peek;
-  int result = recv(this->client_fd_, &peek, 1, MSG_PEEK | MSG_DONTWAIT);
-  if (result == 0) {
-    // Connection closed
+  int result = this->peek_byte_(&peek);
+  if (result < 0) {
+    // Connection closed or broken (in TLS mode this includes fatal alerts)
     ESP_LOGI(TAG, "Client disconnected");
     this->disconnect_client_();
     return;
   }
-  if (result < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
-    ESP_LOGW(TAG, "Socket error: %d", errno);
-    this->disconnect_client_();
-    return;
-  }
-  if (result < 0) {
+  if (result == 0) {
     return;  // No data available
   }
 
@@ -2332,7 +2403,7 @@ void USBIPComponent::handle_client_() {
       }
       // Non-blocking peek: check if another full URB header is waiting
       uint8_t peek_byte;
-      avail = recv(this->client_fd_, &peek_byte, 1, MSG_PEEK | MSG_DONTWAIT);
+      avail = this->peek_byte_(&peek_byte) > 0 ? 1 : 0;
     } while (avail > 0);
     return;
   }
@@ -3796,6 +3867,10 @@ void USBIPComponent::drain_urb_response_queue_() {
 // process queued ENODEV responses before the connection closes. Used on USB
 // device removal to prevent Windows BSOD.
 void USBIPComponent::graceful_disconnect_client_() {
+  if (this->tls_.active() || this->tls_psk_enabled_) {
+    this->tls_.teardown();
+    this->tls_stash_valid_ = false;
+  }
   if (this->client_fd_ >= 0) {
     // No SO_LINGER with timeout 0 — let TCP send a clean FIN
     shutdown(this->client_fd_, SHUT_RDWR);
@@ -3818,6 +3893,10 @@ void USBIPComponent::graceful_disconnect_client_() {
 }
 
 void USBIPComponent::disconnect_client_() {
+  if (this->tls_.active() || this->tls_psk_enabled_) {
+    this->tls_.teardown();
+    this->tls_stash_valid_ = false;
+  }
   if (this->client_fd_ >= 0) {
     // Immediate close — don't linger in TIME_WAIT
     struct linger sl = {1, 0};  // linger on, timeout 0 = RST immediately
@@ -3955,6 +4034,33 @@ void USBIPComponent::disconnect_client_() {
 bool USBIPComponent::read_bytes_(uint8_t *buffer, size_t length, uint32_t timeout_ms) {
   if (this->client_fd_ < 0) return false;
 
+  if (this->tls_.active()) {
+    size_t total_read = 0;
+    uint32_t start = millis();
+    // Return a stashed peek byte first, if one exists.
+    if (this->tls_stash_valid_ && length > 0) {
+      buffer[0] = this->tls_stash_;
+      this->tls_stash_valid_ = false;
+      total_read = 1;
+    }
+    while (total_read < length && (millis() - start) < timeout_ms) {
+      int n = this->tls_.read(buffer + total_read, length - total_read);
+      if (n > 0) {
+        total_read += n;
+      } else if (n < 0) {
+        ESP_LOGW(TAG, "TLS read failed");
+        return false;
+      } else {
+        esp_task_wdt_reset();
+        vTaskDelay(pdMS_TO_TICKS(1));
+      }
+    }
+    if (total_read < length) {
+      ESP_LOGW(TAG, "TLS recv timeout: %zu/%zu bytes", total_read, length);
+    }
+    return total_read == length;
+  }
+
   size_t total_read = 0;
   uint32_t start = millis();
 
@@ -3987,6 +4093,11 @@ bool USBIPComponent::read_bytes_(uint8_t *buffer, size_t length, uint32_t timeou
 bool USBIPComponent::write_bytes_(const uint8_t *buffer, size_t length) {
   if (this->client_fd_ < 0) {
     return false;
+  }
+
+  if (this->tls_.active()) {
+    // Same 30 s ceiling as the raw path below.
+    return this->tls_.write_all(buffer, length, 30000);
   }
 
   size_t total_written = 0;

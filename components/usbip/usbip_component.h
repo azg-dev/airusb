@@ -4,8 +4,11 @@
 #include "esphome/core/hal.h"
 #include <atomic>
 #include <cstdint>
+#include <string>
 #include <vector>
 #include <functional>
+
+#include "usbip_tls.h"  // EXPERIMENTAL TLS-PSK transport (psk-tls-device branch)
 
 namespace esphome {
 namespace usbip {
@@ -166,6 +169,13 @@ class USBIPComponent : public Component {
   void set_vbus_pin(int pin) { this->vbus_pin_ = pin; }
   void set_usb_audio(bool en) { this->usb_audio_ = en; }
 
+  // EXPERIMENTAL (psk-tls-device branch): wrap the USB/IP TCP stream in
+  // TLS 1.2 PSK-only. Requires a TLS-PSK client proxy on the PC (psk-tls-host
+  // branch). Not yet validated on hardware — read ENCRYPTION.md first.
+  void set_tls_psk(bool en) { this->tls_psk_enabled_ = en; }
+  void set_tls_psk_identity(const std::string &id) { this->tls_psk_identity_ = id; }
+  void set_tls_psk_key(const std::string &hex);  // 64 hex chars = 32-byte key; defined in .cpp
+
   /// Returns true if bulk OUT or IN data was transferred within the last window_ms milliseconds.
   bool is_printing(uint32_t window_ms = 250) const {
     uint32_t last = this->last_out_ms_.load(std::memory_order_relaxed);
@@ -226,10 +236,24 @@ class USBIPComponent : public Component {
   bool read_bytes_(uint8_t *buffer, size_t length, uint32_t timeout_ms = 1000);
   bool write_bytes_(const uint8_t *buffer, size_t length);
 
+  // Transport-agnostic 1-byte peek. Returns 1 with *out filled, 0 when no data
+  // is available right now, -1 when the connection is closed or broken.
+  // In TLS mode this goes through mbedTLS (MSG_PEEK does not exist there) and
+  // stashes the byte so the next read_bytes_() returns it first.
+  int peek_byte_(uint8_t *out);
+
   // Configuration
   uint16_t port_{3240};
   int vbus_pin_{-1};
   bool usb_audio_{false};
+
+  // EXPERIMENTAL TLS-PSK (psk-tls-device branch)
+  bool tls_psk_enabled_{false};
+  std::string tls_psk_identity_{"airusb"};
+  std::vector<uint8_t> tls_psk_key_;
+  TlsPskServer tls_;
+  uint8_t tls_stash_{0};
+  bool tls_stash_valid_{false};
   uint8_t port_recycle_state_{0};
   uint32_t port_recycle_ms_{0};
 

@@ -8,6 +8,9 @@ AUTO_LOAD = []
 
 CONF_VBUS_PIN = "vbus_pin"
 CONF_USB_AUDIO = "usb_audio"
+CONF_TLS_PSK = "tls_psk"
+CONF_TLS_PSK_IDENTITY = "tls_psk_identity"
+CONF_TLS_PSK_KEY = "tls_psk_key"
 
 usbip_ns = cg.esphome_ns.namespace("usbip")
 USBIPComponent = usbip_ns.class_("USBIPComponent", cg.Component)
@@ -24,6 +27,15 @@ CONFIG_SCHEMA = cv.Schema(
         # USB controller's periodic FIFO room for audio packets (up to 384 B).
         # Off by default: the FIFO split is then the stock one.
         cv.Optional(CONF_USB_AUDIO, default=False): cv.boolean,
+        # Optional (EXPERIMENTAL, psk-tls-device branch): wrap the USB/IP TCP
+        # stream in TLS 1.2 with a pre-shared key. PSK-only cipher suites, no
+        # certificates, no elliptic curves. The PC side needs a TLS-PSK proxy
+        # (see the psk-tls-host branch). NOT yet validated on hardware — read
+        # ENCRYPTION.md first. Key: 64 hex chars from secrets.yaml, unique and
+        # random per device (openssl rand -hex 32). Never hard-code it.
+        cv.Optional(CONF_TLS_PSK, default=False): cv.boolean,
+        cv.Optional(CONF_TLS_PSK_IDENTITY, default="airusb"): cv.string_strict,
+        cv.Optional(CONF_TLS_PSK_KEY, default=""): cv.string_strict,
     }
 ).extend(cv.COMPONENT_SCHEMA)
 
@@ -36,5 +48,8 @@ async def to_code(config):
     if CONF_VBUS_PIN in config:
         cg.add(var.set_vbus_pin(config[CONF_VBUS_PIN]))
     cg.add(var.set_usb_audio(config[CONF_USB_AUDIO]))
+    cg.add(var.set_tls_psk(config[CONF_TLS_PSK]))
+    cg.add(var.set_tls_psk_identity(config[CONF_TLS_PSK_IDENTITY]))
+    cg.add(var.set_tls_psk_key(config[CONF_TLS_PSK_KEY]))
 
     cg.add_build_flag("-DCONFIG_USB_OTG_SUPPORTED=1")

@@ -134,6 +134,12 @@ usbip:
   port: 3240
   vbus_pin: ${vbus_gpio}
   # usb_audio: true   # experimental: USB DACs / headsets (see README)
+  # EXPERIMENTAL (psk-tls-device branch): TLS 1.2 PSK-only encryption for the
+  # USB/IP link. Requires the PC-side proxy from the psk-tls-host branch and
+  # has NOT been validated on hardware yet — read ENCRYPTION.md first.
+  # tls_psk: true
+  # tls_psk_identity: "airusb"
+  # tls_psk_key: !secret usbip_tls_psk
 
 sensor:
   - platform: uptime
