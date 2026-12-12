@@ -22,11 +22,13 @@ the actual board — that is what the A/B bench test decides.
 
 ## Platform support (verified, not assumed)
 
-- mbedTLS in ESP-IDF v5.4.2: `MBEDTLS_KEY_EXCHANGE_DHE_PSK` exists and
-  defaults to `y` once `MBEDTLS_PSK_MODES: y` (Kconfig verified); needs
-  `MBEDTLS_DHM_C` (default y). Server group set with
-  `mbedtls_ssl_conf_dh_param_bin` (RFC 3526 2048-bit, embedded in
-  usbip_tls.cpp).
+- Kconfig (ESP-IDF v5.4.2) defaults `MBEDTLS_KEY_EXCHANGE_DHE_PSK` to `y`
+  once `MBEDTLS_PSK_MODES: y` — BUT an actual ESPHome build shows the
+  ESPHome base sdkconfig overrides this: `CONFIG_MBEDTLS_DHM_C is not set`
+  and DHE-PSK is absent. Both must be forced explicitly (below). Verified
+  against a real build's generated sdkconfig, not just Kconfig.
+- Server DH group set with `mbedtls_ssl_conf_dh_param_bin` (RFC 3526
+  2048-bit, embedded in usbip_tls.cpp).
 - Host side, loopback-verified on 2026-12-12 (OpenSSL 3.0.2 + stunnel 5.82
   built from source): `DHE-PSK-AES256-GCM-SHA384` negotiated, and data
   passed through a real stunnel client proxy configured with
@@ -40,7 +42,8 @@ esp32:
     sdkconfig_options:
       CONFIG_MBEDTLS_PSK_MODES: y
       CONFIG_MBEDTLS_KEY_EXCHANGE_PSK: y      # keep for A or A/B builds
-      CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_PSK: y  # default y once PSK_MODES=y
+      CONFIG_MBEDTLS_DHM_C: y                 # NOT set in ESPHome's base config
+      CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_PSK: y
       CONFIG_MBEDTLS_KEY_EXCHANGE_ECDHE_PSK: n
 ```
 
