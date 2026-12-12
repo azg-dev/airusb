@@ -249,6 +249,7 @@ class USBIPComponent : public Component {
 
   // EXPERIMENTAL TLS-PSK (psk-tls-device branch)
   bool tls_psk_enabled_{false};
+  bool tls_config_error_{false};  // bad key in config -> refuse to listen (fail closed)
   std::string tls_psk_identity_{"airusb"};
   std::vector<uint8_t> tls_psk_key_;
   TlsPskServer tls_;

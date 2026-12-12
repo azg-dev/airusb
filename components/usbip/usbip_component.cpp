@@ -1483,11 +1483,11 @@ void USBIPComponent::usb_hw_install_() {
 
 void USBIPComponent::set_tls_psk_key(const std::string &hex) {
   this->tls_psk_key_.clear();
-  if (hex.empty()) return;  // TLS disabled unless tls_psk is set anyway
+  if (hex.empty()) return;  // emptiness is checked (fail-closed) in start_server_()
   if (hex.size() != 64) {
-    ESP_LOGE(TAG, "tls_psk_key must be 64 hex chars (32 bytes, e.g. openssl rand -hex 32); got %zu — TLS disabled",
+    ESP_LOGE(TAG, "tls_psk_key must be 64 hex chars (32 bytes, e.g. openssl rand -hex 32); got %zu",
              hex.size());
-    this->tls_psk_enabled_ = false;
+    this->tls_config_error_ = true;  // start_server_() will refuse to listen
     return;
   }
   auto nib = [](char c) -> int {
@@ -1499,9 +1499,9 @@ void USBIPComponent::set_tls_psk_key(const std::string &hex) {
   for (size_t i = 0; i < 64; i += 2) {
     int hi = nib(hex[i]), lo = nib(hex[i + 1]);
     if (hi < 0 || lo < 0) {
-      ESP_LOGE(TAG, "tls_psk_key is not valid hex — TLS disabled");
+      ESP_LOGE(TAG, "tls_psk_key is not valid hex");
       this->tls_psk_key_.clear();
-      this->tls_psk_enabled_ = false;
+      this->tls_config_error_ = true;  // start_server_() will refuse to listen
       return;
     }
     this->tls_psk_key_.push_back((uint8_t) ((hi << 4) | lo));
@@ -1531,6 +1531,14 @@ int USBIPComponent::peek_byte_(uint8_t *out) {
 }
 
 void USBIPComponent::start_server_() {
+
+  // Fail closed: with tls_psk: true there is no plaintext fallback. A
+  // missing/invalid key means NO listener at all, not an open port 3240.
+  if (this->tls_psk_enabled_ && (this->tls_config_error_ || this->tls_psk_key_.size() != 32)) {
+    ESP_LOGE(TAG, "tls_psk is enabled but the key is missing or invalid — refusing to listen. "
+                  "Set usbip_tls_psk in secrets.yaml (openssl rand -hex 32) and reflash.");
+    return;
+  }
 
   this->server_fd_ = socket(AF_INET, SOCK_STREAM, 0);
   if (this->server_fd_ < 0) {

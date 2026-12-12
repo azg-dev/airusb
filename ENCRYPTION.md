@@ -66,19 +66,26 @@ both are separate experiments, not this branch.
   but **no number here is measured yet** — treat throughput as unknown
   until the bench tests below.
 
-## ESP-IDF / mbedTLS config check
+## ESP-IDF / mbedTLS config (required, verified against ESP-IDF v5.4.2 Kconfig)
 
-Stock ESP-IDF mbedTLS enables `CONFIG_MBEDTLS_KEY_EXCHANGE_PSK_ENABLED`
-and AES-GCM by default, so no sdkconfig change should be needed. Verify at
-first build; if the suites are missing from the build, add:
+PSK ciphersuites are NOT in the stock ESP-IDF build: `MBEDTLS_PSK_MODES`
+defaults to `n` and `MBEDTLS_KEY_EXCHANGE_PSK` defaults to `n` under it
+(esp-idf/components/mbedtls/Kconfig). The build will not contain these
+suites unless you add:
 
 ```yaml
 esp32:
   framework:
     sdkconfig_options:
-      CONFIG_MBEDTLS_KEY_EXCHANGE_PSK_ENABLED: y
-      CONFIG_MBEDTLS_KEY_EXCHANGE_SOME_PSK_ENABLED: y
+      CONFIG_MBEDTLS_PSK_MODES: y
+      CONFIG_MBEDTLS_KEY_EXCHANGE_PSK: y
+      # ECC-PSK suites default to y once PSK_MODES is on; our cipher list
+      # already excludes them, this removes them from the build entirely:
+      CONFIG_MBEDTLS_KEY_EXCHANGE_ECDHE_PSK: n
 ```
+
+Note the option names carry no `_ENABLED` suffix in ESP-IDF 5.x Kconfig;
+the generated sdkconfig entries are `CONFIG_MBEDTLS_PSK_MODES` etc.
 
 ## Bench test checklist (what "tested" must mean here)
 
